@@ -1,5 +1,6 @@
 
 import { settings } from "./settings";
+import { createAppearancePanel } from "./appearance";
 
 interface ControlsCallbacks {
     toggle: () => void;
@@ -14,6 +15,54 @@ let ccButton: HTMLButtonElement | null = null;
 let offsetLabel: HTMLDivElement | null = null;
 
 let callbacks: ControlsCallbacks | null = null;
+
+const AUTO_HIDE_DELAY = 3000;
+
+let hideTimer: number | null = null;
+let activeContainer: HTMLElement | null = null;
+
+function cancelAutoHide(): void {
+    if (hideTimer !== null) {
+        window.clearTimeout(hideTimer);
+        hideTimer = null;
+    }
+}
+
+function showControls(): void {
+    if (!root) return;
+
+    root.style.opacity = "1";
+    root.style.pointerEvents = "auto";
+
+    cancelAutoHide();
+
+    if (panel && panel.style.display !== "none") {
+        return;
+    }
+
+    hideTimer = window.setTimeout(() => {
+        if (!root) return;
+
+        root.style.opacity = "0";
+        root.style.pointerEvents = "none";
+    }, AUTO_HIDE_DELAY);
+}
+
+function handlePointerMove(event: PointerEvent): void {
+    if (!activeContainer || !root) return;
+
+    const rect = activeContainer.getBoundingClientRect();
+
+    const insideVideo =
+        event.clientX >= rect.left &&
+        event.clientX <= rect.right &&
+        event.clientY >= rect.top &&
+        event.clientY <= rect.bottom;
+
+    if (insideVideo) {
+        showControls();
+    }
+}
 
 function createButton(
     text: string,
@@ -84,6 +133,16 @@ export function refreshControls(): void {
 }
 
 export function removeControls(): void {
+    cancelAutoHide();
+
+    document.removeEventListener(
+        "pointermove",
+        handlePointerMove,
+        true
+    );
+
+    activeContainer = null;
+
     root?.remove();
 
     root = null;
@@ -120,7 +179,7 @@ export function createControls(
 
     Object.assign(root.style, {
         position: "absolute",
-        top: "32px",
+        top: "106px",
         left: "16px",
         zIndex: "100000",
         display: "flex",
@@ -128,7 +187,9 @@ export function createControls(
         alignItems: "flex-start",
         gap: "8px",
         fontFamily: "Arial, sans-serif",
-        pointerEvents: "auto"
+        pointerEvents: "auto",
+        opacity: "1",
+        transition: "opacity 0.25s ease-in-out",
     });
 
     root.addEventListener("click", event => {
@@ -168,6 +229,7 @@ export function createControls(
                 "aria-expanded",
                 String(!opened)
             );
+            showControls();
         }
     );
 
@@ -270,17 +332,98 @@ export function createControls(
         textAlign: "center"
     });
 
-    panel.append(
-        heading,
-        description,
-        offsetLabel,
-        offsetButtons,
-        resetButton,
-        footer
-    );
+    const tabs = document.createElement("div");
+
+Object.assign(tabs.style, {
+    display: "grid",
+    gridTemplateColumns: "1fr 1fr",
+    gap: "6px",
+    paddingBottom: "10px",
+    borderBottom: "1px solid #333333"
+});
+
+const appearancePanel = createAppearancePanel();
+
+const syncPanel = document.createElement("div");
+
+Object.assign(syncPanel.style, {
+    display: "flex",
+    flexDirection: "column",
+    gap: "12px"
+});
+
+syncPanel.append(
+    description,
+    offsetLabel,
+    offsetButtons,
+    resetButton,
+    footer
+);
+
+function selectTab(
+    tab: "appearance" | "sync"
+): void {
+    const showAppearance = tab === "appearance";
+
+    appearancePanel.style.display =
+        showAppearance ? "flex" : "none";
+
+    syncPanel.style.display =
+        showAppearance ? "none" : "flex";
+
+    appearanceButton.style.color =
+        showAppearance ? "#1ed760" : "#b3b3b3";
+
+    syncButton.style.color =
+        showAppearance ? "#b3b3b3" : "#1ed760";
+
+    appearanceButton.style.borderColor =
+        showAppearance ? "#1ed760" : "#333333";
+
+    syncButton.style.borderColor =
+        showAppearance ? "#333333" : "#1ed760";
+}
+
+const appearanceButton = createButton(
+    "Aparência",
+    "Personalizar legendas",
+    () => selectTab("appearance")
+);
+
+const syncButton = createButton(
+    "Sincronização",
+    "Ajustar sincronização",
+    () => selectTab("sync")
+);
+
+tabs.append(
+    appearanceButton,
+    syncButton
+);
+
+panel.append(
+    heading,
+    tabs,
+    appearancePanel,
+    syncPanel
+);
+
+selectTab("appearance");
+
 
     root.append(toolbar, panel);
-    container.appendChild(root);
+container.appendChild(root);
 
-    refreshControls();
+activeContainer = container;
+
+document.addEventListener(
+    "pointermove",
+    handlePointerMove,
+    true
+);
+
+root.addEventListener("focusin", showControls);
+
+refreshControls();
+showControls();
 }

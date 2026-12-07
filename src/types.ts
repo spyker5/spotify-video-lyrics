@@ -41,6 +41,22 @@ export interface SpotifyTrack {
     metadata: Record<string, string>;
 }
 
+export type LyricsStatus =
+    | "idle"
+    | "loading"
+    | "available"
+    | "unavailable"
+    | "error";
+
+export interface LyricsState {
+    status: LyricsStatus;
+    trackUri: string | null;
+    provider: string;
+    results: LyricsResult[];
+    selectedId: number | null;
+    error: string | null;
+}
+
 declare global {
     interface Window {
         Spicetify?: {

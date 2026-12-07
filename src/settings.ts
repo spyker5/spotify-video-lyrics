@@ -90,3 +90,41 @@ export function resetTrackOffset(uri: string): void {
 export function getTrackOffsets(): Record<string, number> {
     return { ...trackOffsets };
 }
+
+
+const LYRICS_SELECTION_KEY =
+    "spotify-video-lyrics:lyrics-selection";
+
+function loadLyricsSelections(): Record<string, number> {
+    try {
+        return JSON.parse(
+            localStorage.getItem(LYRICS_SELECTION_KEY) || "{}"
+        ) ?? {};
+    } catch {
+        return {};
+    }
+}
+
+const lyricsSelections = loadLyricsSelections();
+
+export function getLyricsSelection(
+    uri: string
+): number | undefined {
+    return lyricsSelections[uri];
+}
+
+export function setLyricsSelection(
+    uri: string,
+    id: number | null
+): void {
+    if (id === null) {
+        delete lyricsSelections[uri];
+    } else {
+        lyricsSelections[uri] = id;
+    }
+
+    localStorage.setItem(
+        LYRICS_SELECTION_KEY,
+        JSON.stringify(lyricsSelections)
+    );
+}

@@ -6,7 +6,12 @@ import {
     getCurrentTrack
 } from "./player";
 
-import { fetchLyrics } from "./lyrics";
+import {
+    fetchLyrics,
+    resetLyricsState
+} from "./lyrics";
+
+import { setLyricsSelection } from "./settings";
 import { findCurrentLine } from "./synchronizer";
 
 import {
@@ -91,8 +96,27 @@ function resetCurrentOffset(): void {
     refreshControls();
 }
 
+function changeLyricsSelection(
+    id: number | null
+): void {
+    const track = getCurrentTrack();
 
-async function detectChanges(): Promise<void> {
+    if (!track?.isVideo) return;
+
+    setLyricsSelection(track.uri, id);
+
+    void detectChanges(true, false);
+}
+
+function refreshCurrentLyrics(): void {
+    void detectChanges(true, true);
+}
+
+
+async function detectChanges(
+    forceReload = false,
+    forceRefresh = false
+): Promise<void> {
     const track = getCurrentTrack();
     const video = getVideo();
 
@@ -110,6 +134,7 @@ async function detectChanges(): Promise<void> {
 
         removeOverlay();
         removeControls();
+        resetLyricsState();
 
         return;
     }
@@ -125,19 +150,21 @@ async function detectChanges(): Promise<void> {
             toggle: toggleSubtitles,
             getOffset: getCurrentOffset,
             setOffset: changeCurrentOffset,
-            resetOffset: resetCurrentOffset
+            resetOffset: resetCurrentOffset,
+            selectLyrics: changeLyricsSelection,
+            refreshLyrics: refreshCurrentLyrics
         });
     }
 
     const trackUri = track.uri;
 
     // Não carrega novamente a música atual
-    if (currentTrackUri === trackUri) {
+    if (!forceReload && currentTrackUri === trackUri) {
         return;
     }
 
     // Impede requisições simultâneas para a mesma música
-    if (loadingTrackUri === trackUri) {
+    if (!forceReload && loadingTrackUri === trackUri) {
         return;
     }
 
@@ -166,7 +193,8 @@ async function detectChanges(): Promise<void> {
     try {
         const result = await fetchLyrics(
             track,
-            controller.signal
+            controller.signal,
+            forceRefresh
         );
 
         if (controller.signal.aborted) {

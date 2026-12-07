@@ -1,12 +1,15 @@
 
 import { settings } from "./settings";
 import { createAppearancePanel } from "./appearance";
+import { createLyricsPanel } from "./lyrics-panel";
 
 interface ControlsCallbacks {
     toggle: () => void;
     getOffset: () => number;
     setOffset: (seconds: number) => void;
     resetOffset: () => void;
+    selectLyrics: (id: number | null) => void;
+    refreshLyrics: () => void;
 }
 
 let root: HTMLDivElement | null = null;
@@ -15,6 +18,14 @@ let ccButton: HTMLButtonElement | null = null;
 let offsetLabel: HTMLDivElement | null = null;
 
 let callbacks: ControlsCallbacks | null = null;
+
+let lyricsPanel: HTMLDivElement | null = null;
+
+function refreshLyricsPanel(): void {
+    lyricsPanel?.dispatchEvent(
+        new Event("lyrics-panel-refresh")
+    );
+}
 
 const AUTO_HIDE_DELAY = 3000;
 
@@ -140,6 +151,13 @@ export function removeControls(): void {
         handlePointerMove,
         true
     );
+
+    document.removeEventListener(
+        "video-lyrics-state-change",
+        refreshLyricsPanel
+    );
+
+    lyricsPanel = null;
 
     activeContainer = null;
 
@@ -332,12 +350,12 @@ export function createControls(
         textAlign: "center"
     });
 
-    const tabs = document.createElement("div");
+const tabs = document.createElement("div");
 
 Object.assign(tabs.style, {
     display: "grid",
-    gridTemplateColumns: "1fr 1fr",
-    gap: "6px",
+    gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
+    gap: "4px",
     paddingBottom: "10px",
     borderBottom: "1px solid #333333"
 });
@@ -360,55 +378,89 @@ syncPanel.append(
     footer
 );
 
+const lyricsContent = createLyricsPanel({
+    select: id => callbacks?.selectLyrics(id),
+    refresh: () => callbacks?.refreshLyrics()
+});
+
+lyricsPanel = lyricsContent;
+
+document.addEventListener(
+    "video-lyrics-state-change",
+    refreshLyricsPanel
+);
+
 function selectTab(
-    tab: "appearance" | "sync"
+    tab: "appearance" | "sync" | "lyrics"
 ): void {
-    const showAppearance = tab === "appearance";
+    const panels = {
+        appearance: appearancePanel,
+        sync: syncPanel,
+        lyrics: lyricsContent
+    };
 
-    appearancePanel.style.display =
-        showAppearance ? "flex" : "none";
+    const buttons = {
+        appearance: appearanceButton,
+        sync: syncButton,
+        lyrics: lyricsButton
+    };
 
-    syncPanel.style.display =
-        showAppearance ? "none" : "flex";
+    for (const key of [
+        "appearance",
+        "sync",
+        "lyrics"
+    ] as const) {
+        const active = key === tab;
 
-    appearanceButton.style.color =
-        showAppearance ? "#1ed760" : "#b3b3b3";
+        panels[key].style.display =
+            active ? "flex" : "none";
 
-    syncButton.style.color =
-        showAppearance ? "#b3b3b3" : "#1ed760";
+        buttons[key].style.color =
+            active ? "#1ed760" : "#b3b3b3";
 
-    appearanceButton.style.borderColor =
-        showAppearance ? "#1ed760" : "#333333";
+        buttons[key].style.borderColor =
+            active ? "#1ed760" : "#333333";
+    }
 
-    syncButton.style.borderColor =
-        showAppearance ? "#333333" : "#1ed760";
+    if (tab === "lyrics") {
+        refreshLyricsPanel();
+    }
 }
 
 const appearanceButton = createButton(
-    "Aparência",
+    "Visual",
     "Personalizar legendas",
     () => selectTab("appearance")
 );
 
 const syncButton = createButton(
-    "Sincronização",
+    "Sync",
     "Ajustar sincronização",
     () => selectTab("sync")
 );
 
+const lyricsButton = createButton(
+    "Letras",
+    "Gerenciar letras",
+    () => selectTab("lyrics")
+);
+
 tabs.append(
     appearanceButton,
-    syncButton
+    syncButton,
+    lyricsButton
 );
 
 panel.append(
     heading,
     tabs,
     appearancePanel,
-    syncPanel
+    syncPanel,
+    lyricsContent
 );
 
 selectTab("appearance");
+
 
 
     root.append(toolbar, panel);

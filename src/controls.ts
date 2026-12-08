@@ -2,6 +2,7 @@
 import { settings } from "./settings";
 import { createAppearancePanel } from "./appearance";
 import { createLyricsPanel } from "./lyrics-panel";
+import { createTranslationPanel } from "./translation-panel";
 
 interface ControlsCallbacks {
     toggle: () => void;
@@ -10,6 +11,7 @@ interface ControlsCallbacks {
     resetOffset: () => void;
     selectLyrics: (id: number | null) => void;
     refreshLyrics: () => void;
+    refreshTranslations: () => void;
 }
 
 let root: HTMLDivElement | null = null;
@@ -20,6 +22,11 @@ let offsetLabel: HTMLDivElement | null = null;
 let callbacks: ControlsCallbacks | null = null;
 
 let lyricsPanel: HTMLDivElement | null = null;
+let translationPanel: HTMLDivElement | null = null;
+
+function refreshTranslationPanel(): void {
+    translationPanel?.dispatchEvent(new Event("translation-panel-refresh"));
+}
 
 function refreshLyricsPanel(): void {
     lyricsPanel?.dispatchEvent(
@@ -120,6 +127,7 @@ function createButton(
 }
 
 export function refreshControls(): void {
+    refreshTranslationPanel();
     if (ccButton) {
         ccButton.style.color = settings.enabled
             ? "#1ed760"
@@ -158,6 +166,8 @@ export function removeControls(): void {
     );
 
     lyricsPanel = null;
+    document.removeEventListener("video-lyrics-translation-change", refreshTranslationPanel);
+    translationPanel = null;
 
     activeContainer = null;
 
@@ -354,7 +364,7 @@ const tabs = document.createElement("div");
 
 Object.assign(tabs.style, {
     display: "grid",
-    gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
+    gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
     gap: "4px",
     paddingBottom: "10px",
     borderBottom: "1px solid #333333"
@@ -384,6 +394,9 @@ const lyricsContent = createLyricsPanel({
 });
 
 lyricsPanel = lyricsContent;
+const translationContent = createTranslationPanel(() => callbacks?.refreshTranslations());
+translationPanel = translationContent;
+document.addEventListener("video-lyrics-translation-change", refreshTranslationPanel);
 
 document.addEventListener(
     "video-lyrics-state-change",
@@ -391,24 +404,27 @@ document.addEventListener(
 );
 
 function selectTab(
-    tab: "appearance" | "sync" | "lyrics"
+    tab: "appearance" | "sync" | "lyrics" | "translation"
 ): void {
     const panels = {
         appearance: appearancePanel,
         sync: syncPanel,
-        lyrics: lyricsContent
+        lyrics: lyricsContent,
+        translation: translationContent
     };
 
     const buttons = {
         appearance: appearanceButton,
         sync: syncButton,
-        lyrics: lyricsButton
+        lyrics: lyricsButton,
+        translation: translationButton
     };
 
     for (const key of [
         "appearance",
         "sync",
-        "lyrics"
+        "lyrics",
+        "translation"
     ] as const) {
         const active = key === tab;
 
@@ -445,10 +461,17 @@ const lyricsButton = createButton(
     () => selectTab("lyrics")
 );
 
+const translationButton = createButton(
+    "Tradução",
+    "Escolher idioma da tradução",
+    () => selectTab("translation")
+);
+
 tabs.append(
     appearanceButton,
     syncButton,
-    lyricsButton
+    lyricsButton,
+    translationButton
 );
 
 panel.append(
@@ -456,7 +479,8 @@ panel.append(
     tabs,
     appearancePanel,
     syncPanel,
-    lyricsContent
+    lyricsContent,
+    translationContent
 );
 
 selectTab("appearance");

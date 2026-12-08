@@ -1,0 +1,26 @@
+$kind: http-request
+method: GET
+url: https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=pt&dt=t&q=Good%20morning%0AGood%20night
+queryParams:
+  - key: client
+    value: gtx
+  - key: sl
+    value: auto
+  - key: tl
+    value: pt
+  - key: dt
+    value: t
+  - key: q
+    value: "Good morning\nGood night"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Translation service is available', () => pm.response.to.have.status(200));
+      pm.test('English is detected automatically', () => pm.expect(pm.response.json()[2]).to.equal('en'));
+      pm.test('Portuguese translations preserve verse alignment', () => {
+        const text = pm.response.json()[0].map(segment => segment[0]).join('').trim();
+        const lines = text.split(/\r?\n/);
+        pm.expect(lines).to.have.lengthOf(2);
+        pm.expect(lines[0].toLowerCase()).to.contain('bom dia');
+        pm.expect(lines[1].toLowerCase()).to.contain('boa noite');
+      });

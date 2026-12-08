@@ -50,12 +50,12 @@ No Linux, permissões e caminhos dependem da instalação do Spotify. Para APT, 
 
 ## Instalar o pacote pronto
 
-O arquivo `spotify-video-lyrics-0.2.0.tgz` contém a extensão compilada, este README e o instalador opcional. Você precisa do Spotify e do Spicetify; Node.js e npm não são necessários para a instalação manual.
+O arquivo `spotify-video-lyrics-0.3.0.tar.gz` contém a extensão compilada, este README e o instalador opcional. O arquivo `.tgz` tem o mesmo conteúdo e formato. Você precisa do Spotify e do Spicetify; Node.js e npm não são necessários para a instalação manual.
 
 1. Extraia o pacote com um descompactador ou pelo terminal, na pasta onde salvou o arquivo:
 
    ```text
-   tar -xzf spotify-video-lyrics-0.2.0.tgz
+   tar -xzf spotify-video-lyrics-0.3.0.tar.gz
    cd package
    ```
 
@@ -140,9 +140,18 @@ O comando `deploy` verifica os tipos, gera `dist/video-lyrics.js`, copia o arqui
 | **⚙ → Visual** | Ajusta tamanho, cor, opacidade do fundo e posição vertical. |
 | **⚙ → Sync** | Adianta ou atrasa a legenda em passos de 0,1 ou 1 segundo. O ajuste fica salvo por videoclipe. |
 | **⚙ → Letras** | Mostra as versões encontradas no LRCLIB e permite selecionar uma delas. A escolha fica salva por videoclipe. |
+| **⚙ → Tradução** | Ativa a tradução abaixo do verso original, em fonte menor, e escolhe o idioma de destino. |
 | **Buscar novamente** | Refaz a consulta ao LRCLIB, ignorando o cache. |
 
 Vídeos com introduções ou cortes diferentes da gravação de áudio podem precisar de um ajuste em **Sync**. Em **Letras**, use **Seleção automática** para desfazer uma escolha manual.
+
+### Tradução sincronizada
+
+Em **⚙ → Tradução**, marque **Mostrar tradução abaixo da letra** e escolha **Português** ou outro idioma em **Traduzir para**. A preferência fica salva entre sessões. O idioma de origem é detectado automaticamente: letras em inglês, espanhol ou alemão, por exemplo, podem ser traduzidas para português.
+
+A tradução aparece abaixo do verso original, com 72% do tamanho da fonte, acompanhando os mesmos timestamps e ajustes de sincronização. Ela é preparada em segundo plano, por grupos de versos; pode demorar alguns segundos para aparecer. Versos repetidos e traduções já consultadas são reaproveitados durante a sessão. Trocar a música, a versão da letra ou o idioma cancela a tradução anterior.
+
+O recurso vem desativado. Quando ativado, envia o texto da letra ao Google Translate usando um endpoint público **não oficial**, sem chave de API. O serviço pode limitar consultas ou mudar sem aviso. Se houver falha, a letra original continua disponível e a aba **Tradução** oferece **Tentar tradução novamente**. Nenhum áudio é enviado.
 
 ## Atualizar
 
@@ -164,7 +173,7 @@ Na pasta do código-fonte, depois de instalar as dependências:
 npm run package
 ```
 
-O comando verifica os tipos, compila a extensão e gera `dist/spotify-video-lyrics-0.2.0.tgz`. O nome acompanha a versão em `package.json`.
+O comando verifica os tipos, compila a extensão e gera `dist/spotify-video-lyrics-0.3.0.tgz`. O nome acompanha a versão em `package.json`. Para distribuir com a extensão `.tar.gz`, copie o arquivo `.tgz` com esse novo nome; ambos usam o mesmo formato tar com gzip.
 
 O pacote inclui `dist/video-lyrics.js`, `install.mjs`, `package.json` e `README.md`. Ele não inclui `node_modules` nem exige compilação na máquina de quem instala. Os comandos de desenvolvimento, como `deploy` e `package`, devem ser executados no repositório com o código-fonte.
 
@@ -172,7 +181,7 @@ O pacote inclui `dist/video-lyrics.js`, `install.mjs`, `package.json` e `README.
 
 | Comando | Resultado |
 | --- | --- |
-| `npm test` | Executa os testes locais de busca e seleção de letras. |
+| `npm test` | Executa os testes locais de letras, tradução e exibição das legendas. |
 | `npm run typecheck` | Verifica os tipos TypeScript. |
 | `npm run build` | Gera `dist/video-lyrics.js`. |
 | `npm run dev` | Recompila ao salvar arquivos; depois, instale e aplique a nova compilação. |

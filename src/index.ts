@@ -13,6 +13,7 @@ import {
 
 import { setLyricsSelection } from "./settings";
 import { findCurrentLine } from "./synchronizer";
+import { getTranslatedText, startTranslations } from "./translation";
 
 import {
     createOverlay,
@@ -122,6 +123,7 @@ async function detectChanges(
 
     // Remove os componentes quando não houver vídeo
     if (!track?.isVideo || !video) {
+        const hadTrack = currentTrackUri !== null;
         request?.abort();
 
         request = null;
@@ -131,6 +133,8 @@ async function detectChanges(
 
         lyrics = [];
         lastText = null;
+
+        if (hadTrack) startTranslations(lyrics);
 
         removeOverlay();
         removeControls();
@@ -152,7 +156,8 @@ async function detectChanges(
             setOffset: changeCurrentOffset,
             resetOffset: resetCurrentOffset,
             selectLyrics: changeLyricsSelection,
-            refreshLyrics: refreshCurrentLyrics
+            refreshLyrics: refreshCurrentLyrics,
+            refreshTranslations: () => startTranslations(lyrics)
         });
     }
 
@@ -179,6 +184,8 @@ async function detectChanges(
 
     lyrics = [];
     lastText = null;
+
+    startTranslations(lyrics);
 
     hideOverlay();
     refreshControls();
@@ -207,6 +214,8 @@ async function detectChanges(
 
         lyrics = result;
         lastText = null;
+
+        startTranslations(lyrics);
 
         console.info(
             PREFIX,
@@ -265,7 +274,24 @@ function synchronize(): void {
 
     lastText = text;
 
-    updateOverlay(text);
+    updateOverlay(text, getTranslatedText(text));
+}
+
+let translationPreferences = JSON.stringify([
+    settings.translationEnabled, settings.translationLanguage
+]);
+
+function handleSettingsChange(): void {
+    const next = JSON.stringify([
+        settings.translationEnabled, settings.translationLanguage
+    ]);
+    if (next !== translationPreferences) {
+        translationPreferences = next;
+        startTranslations(lyrics);
+    }
+    lastText = null;
+    synchronize();
+    refreshControls();
 }
 
 function initialize(): void {
@@ -275,6 +301,12 @@ function initialize(): void {
     }
 
     console.info(PREFIX, "Extension initialized!");
+
+    document.addEventListener("video-lyrics-settings-change", handleSettingsChange);
+    document.addEventListener("video-lyrics-translation-change", () => {
+        lastText = null;
+        synchronize();
+    });
 
     window.setInterval(() => {
         void detectChanges();

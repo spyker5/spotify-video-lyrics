@@ -1,5 +1,6 @@
 
 import type { Settings } from "./types";
+import { isTranslationLanguage } from "./translation-languages";
 
 const STORAGE_KEY = "spotify-video-lyrics:settings";
 const TRACK_OFFSETS_KEY = "spotify-video-lyrics:track-offsets";
@@ -10,7 +11,9 @@ const DEFAULT_SETTINGS: Settings = {
     color: "#ffffff",
     backgroundOpacity: 0.65,
     bottomPosition: 8,
-    offset: 0
+    offset: 0,
+    translationEnabled: false,
+    translationLanguage: "pt"
 };
 
 // Global settings
@@ -19,10 +22,16 @@ function load(): Settings {
     try {
         const stored = localStorage.getItem(STORAGE_KEY);
 
-        return {
+        const values = {
             ...DEFAULT_SETTINGS,
             ...(stored ? JSON.parse(stored) : {})
         };
+
+        values.translationEnabled = values.translationEnabled === true;
+        if (!isTranslationLanguage(values.translationLanguage)) {
+            values.translationLanguage = DEFAULT_SETTINGS.translationLanguage;
+        }
+        return values;
     } catch {
         return { ...DEFAULT_SETTINGS };
     }
@@ -35,10 +44,16 @@ export function updateSettings(
 ): void {
     Object.assign(settings, values);
 
+    if (!isTranslationLanguage(settings.translationLanguage)) {
+        settings.translationLanguage = DEFAULT_SETTINGS.translationLanguage;
+    }
+
     localStorage.setItem(
         STORAGE_KEY,
         JSON.stringify(settings)
     );
+
+    document.dispatchEvent(new Event("video-lyrics-settings-change"));
 }
 
 export function resetSettings(): void {

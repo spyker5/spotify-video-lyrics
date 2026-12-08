@@ -4,6 +4,8 @@ import { settings } from "./settings";
 const OVERLAY_ID = "spotify-video-lyrics-overlay";
 
 let element: HTMLDivElement | null = null;
+let originalElement: HTMLDivElement | null = null;
+let translationElement: HTMLDivElement | null = null;
 
 export function createOverlay(
     video: HTMLVideoElement
@@ -44,6 +46,17 @@ export function createOverlay(
         display: "none"
     });
 
+    originalElement = document.createElement("div");
+    originalElement.dir = "auto";
+    translationElement = document.createElement("div");
+    translationElement.dir = "auto";
+    Object.assign(translationElement.style, {
+        fontSize: "0.72em",
+        fontWeight: "400",
+        marginTop: "4px",
+        display: "none"
+    });
+    element.append(originalElement, translationElement);
     container.appendChild(element);
 
     applyStyles();
@@ -61,12 +74,18 @@ export function applyStyles(): void {
     });
 }
 
-export function updateOverlay(text: string): void {
-    if (!element) return;
+export function updateOverlay(text: string, translation = ""): void {
+    if (!element || !originalElement || !translationElement) return;
 
-    if (element.textContent !== text) {
-        element.textContent = text;
+    if (originalElement.textContent !== text) {
+        originalElement.textContent = text;
     }
+
+    const translatedText = text && settings.translationEnabled ? translation : "";
+    if (translationElement.textContent !== translatedText) {
+        translationElement.textContent = translatedText;
+    }
+    translationElement.style.display = translatedText ? "block" : "none";
 
     element.style.display =
         settings.enabled && text
@@ -83,4 +102,6 @@ export function hideOverlay(): void {
 export function removeOverlay(): void {
     element?.remove();
     element = null;
+    originalElement = null;
+    translationElement = null;
 }

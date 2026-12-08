@@ -32,6 +32,8 @@ export interface Settings {
     backgroundOpacity: number;
     bottomPosition: number;
     offset: number;
+    translationEnabled: boolean;
+    translationLanguage: string;
 }
 
 export interface SpotifyTrack {

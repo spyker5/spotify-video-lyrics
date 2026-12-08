@@ -1,0 +1,19 @@
+$kind: http-request
+method: GET
+url: https://lrclib.net/api/search?track_name=Haifisch&artist_name=Rammstein
+queryParams:
+  - key: track_name
+    value: Haifisch
+  - key: artist_name
+    value: Rammstein
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Search is available', () => pm.response.to.have.status(200));
+      pm.test('Search includes synchronized Haifisch lyrics by Rammstein', () => {
+        pm.expect(pm.response.json().some(record =>
+          record.trackName.toLowerCase() === 'haifisch' &&
+          record.artistName.toLowerCase() === 'rammstein' &&
+          !record.instrumental && /\[\d+:\d+/.test(record.syncedLyrics || '')
+        )).to.equal(true);
+      });

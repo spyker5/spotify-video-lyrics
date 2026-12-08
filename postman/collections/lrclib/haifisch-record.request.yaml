@@ -1,0 +1,19 @@
+$kind: http-request
+method: GET
+url: https://lrclib.net/api/get/8998389
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Record is available', () => pm.response.to.have.status(200));
+      pm.test('Record identifies Haifisch by Rammstein', () => {
+        const record = pm.response.json();
+        pm.expect(record.id).to.equal(8998389);
+        pm.expect(record.trackName).to.equal('Haifisch');
+        pm.expect(record.artistName).to.equal('Rammstein');
+      });
+      pm.test('Record has synchronized lyrics and a valid duration', () => {
+        const record = pm.response.json();
+        pm.expect(record.instrumental).to.equal(false);
+        pm.expect(record.syncedLyrics).to.match(/\[\d+:\d+/);
+        pm.expect(record.duration).to.be.above(0);
+      });

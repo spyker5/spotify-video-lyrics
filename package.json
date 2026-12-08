@@ -3,8 +3,14 @@
   "version": "0.2.0",
   "description": "Synchronized lyrics overlay for Spotify music videos",
   "main": "dist/video-lyrics.js",
+  "files": [
+    "dist/video-lyrics.js",
+    "install.mjs"
+  ],
   "scripts": {
+    "test": "node --test tests/*.test.mjs",
     "build": "node build.mjs",
+    "package": "npm run typecheck && npm run build && npm pack --ignore-scripts --pack-destination dist",
     "dev": "node build.mjs --watch",
     "typecheck": "tsc --noEmit",
     "install:local": "node install.mjs",

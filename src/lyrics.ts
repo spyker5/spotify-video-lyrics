@@ -48,12 +48,46 @@ function normalize(value: string): string {
         .replace(/[^\p{L}\p{N}]/gu, "");
 }
 
-function normalizeArtist(value: string): string {
-    const artists = value
-        .split(",")
-        .map(artist => normalize(artist.trim()));
+function splitArtists(value: string): string[] {
+    return value
+        .split(/\s*(?:[,;&]|\b(?:feat|ft)\.?(?=\s|$))\s*/i)
+        .map(artist => artist.trim())
+        .filter(Boolean);
+}
 
-    return [...new Set(artists)].join("");
+function normalizeArtist(value: string): string {
+    const artists = splitArtists(value).map(normalize);
+
+    return [...new Set(artists)].sort().join("|");
+}
+
+function searchTitle(value: string): string {
+    // Remove presentation labels, preserving recording versions such as Live/Remix.
+    const label = /^(?:(?:official\s+)?(?:music\s+)?video|official\s+audio|lyrics?(?:\s+video)?|visuali[sz]er|(?:\d{4}\s+)?remaster(?:ed)?(?:\s+\d{4})?)(?:\s+(?:hd|4k))?$/i;
+
+    return value
+        .replace(/\(([^()]*)\)|\[([^\[\]]*)\]/g,
+            (match, parentheses: string, brackets: string) =>
+                label.test((parentheses ?? brackets).trim())
+                    ? " "
+                    : match
+        )
+        .replace(/\s+[-–—]\s+(.+)$/, (match, suffix: string) =>
+            label.test(suffix.trim()) ? "" : match
+        )
+        .replace(/\s+/g, " ")
+        .trim();
+}
+
+function matchesTrack(result: LyricsResult, track: Track): boolean {
+    const title = normalize(searchTitle(track.title));
+    const artist = normalizeArtist(track.artist);
+
+    return Boolean(
+        title && artist &&
+        normalize(searchTitle(result.trackName)) === title &&
+        normalizeArtist(result.artistName) === artist
+    );
 }
 
 function selectBestResult(
@@ -64,10 +98,7 @@ function selectBestResult(
         .filter(result =>
             result.syncedLyrics &&
             !result.instrumental &&
-            normalize(result.trackName) ===
-                normalize(track.title) &&
-            normalizeArtist(result.artistName) ===
-                normalizeArtist(track.artist)
+            matchesTrack(result, track)
         )
         .sort((a, b) =>
             Math.abs(a.duration - track.duration) -
@@ -87,10 +118,75 @@ function selectBestResult(
         return undefined;
     }
 
-    return candidates.find(result =>
+    // Music videos can include long intros/outros. Duration ranks these
+    // matches, but must not hide lyrics for the correct title and artist.
+    const shorter = candidates.filter(result =>
+        result.duration <= track.duration + MAX_DURATION_DIFFERENCE
+    );
+    const videoCandidates = shorter.length ? shorter : candidates;
+    const videoMatch = videoCandidates.find(result =>
         Math.abs(result.duration - track.duration)
             <= MAX_VIDEO_DURATION_DIFFERENCE
     );
+
+    if (videoMatch) {
+        return videoMatch;
+    }
+
+    const album = normalize(track.album);
+
+    return videoCandidates.find(result =>
+        album && normalize(result.albumName) === album
+    ) ?? videoCandidates[0];
+}
+
+async function searchLyrics(
+    track: Track,
+    signal?: AbortSignal
+): Promise<LyricsResult[]> {
+    const title = searchTitle(track.title);
+    const artist = [...new Set(splitArtists(track.artist))].join(" ");
+    const queries = [
+        new URLSearchParams({
+            track_name: track.title,
+            artist_name: track.artist
+        }),
+        new URLSearchParams({ track_name: title, artist_name: artist }),
+        new URLSearchParams({ q: `${title} ${artist}`.trim() }),
+        new URLSearchParams({ track_name: title })
+    ];
+
+    for (const query of new Set(queries.map(params => params.toString()))) {
+        signal?.throwIfAborted();
+
+        const response = await fetch(`${API_URL}/search?${query}`, { signal });
+
+        if (!response.ok) {
+            throw new Error(`LRCLIB HTTP ${response.status}`);
+        }
+
+        const data: LyricsResult[] = await response.json();
+        signal?.throwIfAborted();
+
+        const results = data.filter(result =>
+            result.syncedLyrics && !result.instrumental &&
+            matchesTrack(result, track)
+        );
+
+        console.info("[Video Lyrics] Lyrics search:", {
+            query,
+            found: data.length,
+            matching: results.length,
+            duration: track.duration,
+            isVideo: track.isVideo
+        });
+
+        if (results.length) {
+            return results;
+        }
+    }
+
+    return [];
 }
 
 export async function fetchLyrics(
@@ -110,36 +206,13 @@ export async function fetchLyrics(
     });
 
     try {
+        const cacheKey = JSON.stringify([track.uri, track.title, track.artist]);
         let results = forceRefresh
             ? undefined
-            : cache.get(track.uri);
+            : cache.get(cacheKey);
 
         if (!results) {
-            const params = new URLSearchParams({
-                track_name: track.title,
-                artist_name: track.artist
-            });
-
-            const response = await fetch(
-                `${API_URL}/search?${params}`,
-                { signal }
-            );
-
-            if (!response.ok) {
-                throw new Error(
-                    `LRCLIB HTTP ${response.status}`
-                );
-            }
-
-            const data: LyricsResult[] =
-                await response.json();
-
-            signal?.throwIfAborted();
-
-            results = data.filter(result =>
-                result.syncedLyrics &&
-                !result.instrumental
-            );
+            results = await searchLyrics(track, signal);
 
             if (cache.size >= MAX_CACHE_SIZE) {
                 const oldest = cache.keys().next().value;
@@ -149,7 +222,10 @@ export async function fetchLyrics(
                 }
             }
 
-            cache.set(track.uri, results);
+            // Retry empty searches on the next load instead of caching a miss.
+            if (results.length) {
+                cache.set(cacheKey, results);
+            }
         }
 
         signal?.throwIfAborted();
@@ -188,7 +264,8 @@ export async function fetchLyrics(
             "[Video Lyrics] Lyrics selected:",
             selected.trackName,
             selected.albumName,
-            selected.id
+            selected.id,
+            { durationDifference: selected.duration - track.duration }
         );
 
         return lyrics;

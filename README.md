@@ -1,6 +1,6 @@
 # Spotify Video Lyrics
 
-Legendas sincronizadas sobre os videoclipes do Spotify Desktop, usando letras do [LRCLIB](https://lrclib.net/).
+Legendas sincronizadas sobre os videoclipes do Spotify Desktop, usando letras do [LRCLIB](https://lrclib.net/), e tradução abaixo de cada verso na tela de letras do Spotify.
 
 **Para instalar sem compilar:** use o pacote pronto. **Para modificar a extensão:** use o código-fonte.
 
@@ -8,13 +8,13 @@ Legendas sincronizadas sobre os videoclipes do Spotify Desktop, usando letras do
 
 | Dependência | Pacote pronto | Código-fonte |
 | --- | --- | --- |
-| Spotify Desktop com reprodução de videoclipes disponível | Obrigatório | Obrigatório |
+| Spotify Desktop (reprodução de videoclipes necessária apenas para legendas sobre vídeos) | Obrigatório | Obrigatório |
 | [Spicetify](https://spicetify.app/docs/getting-started) instalado e configurado | Obrigatório | Obrigatório |
 | Internet para consultar o LRCLIB | Obrigatória | Obrigatória |
 | [Node.js LTS e npm](https://nodejs.org/en/download) | Opcional | Obrigatórios |
 | Git | Dispensável | Para clonar o repositório |
 
-A extensão roda dentro do Spotify Desktop. Não funciona no Spotify Web nem no aplicativo para celular. A letra precisa ter timestamps no LRCLIB; uma letra somente em texto não gera legendas sincronizadas.
+A extensão roda dentro do Spotify Desktop. Não funciona no Spotify Web nem no aplicativo para celular. Para legendas sobre vídeos, a letra precisa ter timestamps no LRCLIB. A tradução na tela de letras usa os versos exibidos pelo próprio Spotify, inclusive em músicas sem videoclipe e letras sem sincronização; ela não depende do LRCLIB.
 
 ## Preparar o Spicetify
 
@@ -153,6 +153,14 @@ A tradução aparece abaixo do verso original, com 72% do tamanho da fonte, acom
 
 O recurso vem desativado. Quando ativado, envia o texto da letra ao Google Translate usando um endpoint público **não oficial**, sem chave de API. O serviço pode limitar consultas ou mudar sem aviso. Se houver falha, a letra original continua disponível e a aba **Tradução** oferece **Tentar tradução novamente**. Nenhum áudio é enviado.
 
+### Tradução na tela de letras (músicas sem clipe)
+
+1. Reproduza uma música e abra a tela **Letras** do Spotify pelo ícone de microfone.
+2. Na barra acima dos versos, escolha o idioma em **Traduzir para**.
+3. Clique em **Ativar tradução**. A tradução aparece em fonte menor abaixo de cada verso, com a cor herdada da linha original. O destaque, a rolagem e o clique nos versos continuam sob controle do Spotify.
+
+O botão muda para **Desativar tradução** enquanto o recurso está ativo. A ativação e o idioma ficam salvos e são compartilhados com a tradução dos videoclipes. A barra informa o progresso e oferece **Tentar novamente** em caso de falha. Se o Spotify não exibir a letra, não há versos para traduzir. Mudanças na interface do Spotify podem exigir atualização dos seletores da extensão.
+
 ## Atualizar
 
 **Pacote pronto:** extraia a nova versão e repita a cópia, o registro e o `spicetify apply` descritos na instalação manual.
@@ -182,6 +190,7 @@ O pacote inclui `dist/video-lyrics.js`, `install.mjs`, `package.json` e `README.
 | Comando | Resultado |
 | --- | --- |
 | `npm test` | Executa os testes locais de letras, tradução e exibição das legendas. |
+| `npm run test:browser` | Valida os controles e a tradução da tela de letras em uma reprodução local da interface, com respostas de tradução simuladas. Requer Chromium no PATH ou `CHROMIUM_EXECUTABLE` apontando para o executável. |
 | `npm run typecheck` | Verifica os tipos TypeScript. |
 | `npm run build` | Gera `dist/video-lyrics.js`. |
 | `npm run dev` | Recompila ao salvar arquivos; depois, instale e aplique a nova compilação. |

@@ -14,6 +14,7 @@ import {
 import { setLyricsSelection } from "./settings";
 import { findCurrentLine } from "./synchronizer";
 import { getTranslatedText, startTranslations } from "./translation";
+import { initializeNativeLyricsTranslation } from "./native-lyrics";
 
 import {
     createOverlay,
@@ -301,6 +302,8 @@ function initialize(): void {
     }
 
     console.info(PREFIX, "Extension initialized!");
+
+    initializeNativeLyricsTranslation();
 
     document.addEventListener("video-lyrics-settings-change", handleSettingsChange);
     document.addEventListener("video-lyrics-translation-change", () => {
